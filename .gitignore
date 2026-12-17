@@ -1,0 +1,33 @@
+# build output
+plugin/build/
+plugin/.gradle/
+.gradle/
+*.class
+__pycache__/
+*.pyc
+
+# release jars go on the GitHub Releases page, not in git
+*.jar
+!plugin/gradle/wrapper/gradle-wrapper.jar
+
+# never commit OS media, licences or credentials
+*.iso
+*.img
+*.ima
+*.vfd
+*.flp
+*.qcow2
+*.vmdk
+*.vhd
+*.vhdx
+*.bin
+*.cue
+*.7z
+*.key
+*.pak
+.env
+
+# IDE
+.idea/
+*.iml
+.vscode/

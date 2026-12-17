@@ -1,0 +1,1043 @@
+{
+ "schema": 1,
+ "notes": "Hardware profiles for legacy x86 operating systems on HPE Morpheus HVM (9.1.2). 'native' is applied through Morpheus at provision and survives Reconfigure. 'overlay' is applied to the libvirt definition by legacy-os-overlayd on the HVM hosts and re-applied after every Morpheus rebuild. status: measured = booted on the test lab; untested = starting point from QEMU knowledge. Old OSes see 32 CPUs: Morpheus writes <vcpu current='1'>32</vcpu> plus a NUMA cell 0-31. NT-era and older kernels (OpenStep, QNX, Solaris 2.x, BeOS) can need the maximum cut to 1 vCPU. virtio: which virtio drivers work in the guest (state works | partial | none | untested, version = driver release or 'built in'); profiles still default to IDE and legacy NICs, add the drivers after install, then switch the NIC or disk. native.uefi = OVMF with Secure Boot off; native.bootFrom 'disk' = the profile boots a disk image as its root volume; native.waitForMorpheus false = finish provisioning on the host instead of waiting for Morpheus to report running (agentless guests).",
+ "defaults": {
+  "native": {
+   "machineType": "i440fx",
+   "rootBus": "ide",
+   "nicType": "rtl8139",
+   "uefi": false,
+   "cores": 1
+  },
+  "overlay": {
+   "cdromBus": "ide",
+   "hyperv": false,
+   "hpet": false,
+   "videoModel": "vga",
+   "diskIo": "threads"
+  }
+ },
+ "profiles": [
+  {
+   "id": "freedos",
+   "name": "FreeDOS 1.2 to 1.4",
+   "family": "DOS",
+   "media": "free",
+   "mediaUrl": "https://www.freedos.org/download/",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 64,
+    "diskGB": 1,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "soundModel": "sb16",
+    "clockOffset": "localtime",
+    "usbTablet": false
+   },
+   "install": "Boot the Legacy CD ISO (FD14LGCY.iso). The installer partitions and formats the IDE disk, then reboots.",
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1: installer boots on i440fx + IDE + rtl8139 (native layer only)",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "No virtio drivers exist for DOS"
+   }
+  },
+  {
+   "id": "msdos-622",
+   "name": "MS-DOS 6.22 / PC DOS 7 / DR-DOS 7",
+   "family": "DOS",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 32,
+    "diskGB": 1
+   },
+   "overlay": {
+    "nicModel": "ne2k_pci",
+    "videoModel": "cirrus",
+    "soundModel": "sb16",
+    "clockOffset": "localtime",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium"
+   },
+   "install": "Easiest: Lab VMs > Floppy A: = disk 1, tick \"boot from it\", power-cycle, then swap to disks 2 and 3 when Setup asks (swaps live). Or boot the 6.22 CD: at A:\\ run FDISK, reboot, FORMAT C: /S, run SETUP from the CD drive. Keep the first partition under 2 GB (FAT16). Novell DOS 7: boot Floppy A: = disk 1; its installer runs FDISK and asks for your serial number. PC DOS 7 CD holds files only (not bootable): copy its PCDOS70 folder to a small FAT16 transfer disk (type 06, under 504 MB) attached as the second IDE disk, boot MS-DOS 6.22 disk 1, F3 out of Setup, FDISK the first disk, reboot, FORMAT C:, then run SETUP from D:\\PCDOS70 and change 'Install to Path' to C:\\DOS.",
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1 / QEMU 10.2.1: MS-DOS 6.22 boot CD boots with the full overlay (pentium, ne2k_pci, cirrus, sb16, IDE CD-ROM found by the OAK driver), 32 MB on the KVM - Custom plan, 1 GB IDE disk. Floppy boot measured too: disk 1 boots to MS-DOS 6.22 Setup; disks swap live from Lab VMs > Floppy A:. 2026-12-13: PC DOS 7.0 installed with the transfer-disk method above and boots to C:\\> (VER: PC DOS Version 7.0).",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "No virtio drivers exist for DOS"
+   }
+  },
+  {
+   "id": "win3x",
+   "name": "Windows 3.1 / for Workgroups 3.11",
+   "family": "Windows 3.x",
+   "media": "byo",
+   "osType": "other.32",
+   "requires": "msdos-622",
+   "native": {
+    "memoryMB": 32,
+    "diskGB": 1
+   },
+   "overlay": {
+    "nicModel": "ne2k_pci",
+    "videoModel": "cirrus",
+    "soundModel": "sb16",
+    "clockOffset": "localtime",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium"
+   },
+   "install": "Install MS-DOS 6.22 first with the msdos-622 profile, then run SETUP from the Windows floppies, or from a FAT16 disk (type 06, under 504 MB) holding the setup files.",
+   "status": "measured",
+   "measured": "2026-12-13 Morpheus 9.1.2.1, QEMU 10.2.1: Windows for Workgroups 3.11 Express setup on MS-DOS 6.22, Program Manager runs. Windows 3.1 IBM OEM, 2.03 and 1.01 also install on PC DOS 7 from setup files merged onto a transfer disk (1.01 needs its disks merged onto one 2.88 MB floppy image).",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "No virtio drivers exist for Windows 3.x"
+   }
+  },
+  {
+   "id": "win95",
+   "name": "Windows 95",
+   "family": "Windows 9x",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 64,
+    "diskGB": 2,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "cirrus",
+    "soundModel": "sb16",
+    "clockOffset": "localtime",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium2",
+    "accel": "tcg",
+    "qemuArgs": [
+     "-icount",
+     "shift=4,sleep=on"
+    ]
+   },
+   "install": "Boot the CD: Setup starts by itself, partitions and formats. Type your own product key at 'Certificate of Authenticity'. Keep the profile's software-CPU settings (accel tcg, -icount shift=4): with KVM the first boot fails with the IOS protection error. Boot is slow but usable.",
+   "status": "measured",
+   "measured": "2026-12-14 Morpheus 9.1.2.1, QEMU 10.2.1: the owner's Windows 95 OSR2.5 (4.00.950C) CD boots straight into Setup, partitions and formats the disk itself (large disk support), and installs. On KVM, and on plain TCG, the first boot stops with 'While initializing device IOS: Windows protection error' (the fast-CPU bug). QEMU software CPU with -icount shift=4 boots it to the desktop. The rtl8139 NIC has no Windows 95 driver; switching to ne2k_pci made boot hang, so networking is not set up yet.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "No virtio drivers exist for Windows 9x"
+   }
+  },
+  {
+   "id": "win98",
+   "name": "Windows 98 / 98 SE",
+   "family": "Windows 9x",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 256,
+    "diskGB": 8,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "cirrus",
+    "soundModel": "sb16",
+    "clockOffset": "localtime",
+    "usbTablet": false,
+    "cpuModel": "pentium3",
+    "vcpus": 1,
+    "hyperv": false,
+    "hpet": false,
+    "nicModel": "pcnet"
+   },
+   "install": "On KVM with a modern CPU, Windows 98 crashes (Explorer, regsvr32) because of the Windows 9x TLB bug: patch the setup files first with patcher9x (open source, JHRobotics; run 'patcher9x -auto <folder with the WIN98 CABs>' and put the patched VMM32.VXD, NDIS.VXD, VCACHE.VXD and WIN.CNF beside the CABs). Copy the WIN98 folder to a FAT16 transfer disk (copying from the emulated CD crawls and fails with 'Bad Fault in MS-DOS Extender'), boot the CD with option 2 (CD-ROM support) and run D:\\WIN98\\SETUP /is /p j. /p j forces ACPI: without it Windows 98 uses Plug and Play BIOS mode, finds no PCI bus and so no network card. Keep RAM at 512 MB or less; do not switch CPU mode during setup. The Restart after setup can hang on a garbled text screen: power off and on.",
+   "status": "measured",
+   "measured": "2026-12-15 Morpheus 9.1.2.1, QEMU 10.2.1, Xeon 6325P host: Windows 98 SE installed on KVM from patcher9x-patched setup files with SETUP /is /p j; boots to the desktop in ACPI mode, AMD PCnet NIC gets DHCP and pings the internet. Unpatched installs crash Explorer; installs without /p j have no PCI bus.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "No virtio drivers exist for Windows 9x"
+   }
+  },
+  {
+   "id": "winme",
+   "name": "Windows ME",
+   "family": "Windows 9x",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 256,
+    "diskGB": 8,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "cirrus",
+    "soundModel": "sb16",
+    "clockOffset": "localtime",
+    "usbTablet": false,
+    "cpuModel": "pentium3",
+    "vcpus": 1,
+    "hyperv": false,
+    "hpet": false,
+    "nicModel": "pcnet"
+   },
+   "status": "measured",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "No virtio drivers exist for Windows 9x"
+   },
+   "install": "Retail Windows ME CDs are often ISOs with no boot record. Copy the CD's WIN9X folder to a FAT32 C: partition (mark it active), and patch it with patcher9x ('patcher9x -auto C:\\WIN9X' on the mounted disk) so it runs on KVM with a modern CPU. Boot any Windows 98 boot CD or floppy with CD-ROM support, then run C:\\WIN9X\\SETUP /is /p j (/p j forces ACPI so the PCI bus and network card are found). Restarts during setup can hang on a black screen: power off and on.",
+   "measured": "2026-12-16 Morpheus 9.1.2.1, QEMU 10.2.1, Xeon 6325P host: Windows ME 4.90.3000 installed on KVM from patcher9x-patched setup files with SETUP /is /p j, 1 vCPU, Hyper-V and HPET off; boots to the desktop, AMD PCnet NIC gets DHCP and pings the internet."
+  },
+  {
+   "id": "winnt351",
+   "name": "Windows NT 3.51",
+   "family": "Windows NT",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 64,
+    "diskGB": 2
+   },
+   "overlay": {
+    "nicModel": "pcnet",
+    "videoModel": "vga",
+    "clockOffset": "localtime",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "486",
+    "vcpus": 1
+   },
+   "install": "Boot floppy 1 (Floppy A:, boot) with the Server CD attached, swap in disks 2 and 3 when asked. CPU model must be 486: a Pentium blue-screens after disk 2 (STOP 0x50). Express setup, the ATAPI CD is detected, make a partition of 1 GB or less (NTFS), then eject the floppy before the restart. GUI setup finds the AMD PCnet card; enable DHCP.",
+   "status": "measured",
+   "measured": "NT 3.51 Server installs with your Product ID, gets DHCP on PCnet and pings the internet by name (2026-12-14).",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "virtio-win never covered NT 3.51"
+   }
+  },
+  {
+   "id": "winnt4",
+   "name": "Windows NT 4.0 Workstation / Server",
+   "family": "Windows NT",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 128,
+    "diskGB": 4
+   },
+   "overlay": {
+    "nicModel": "pcnet",
+    "videoModel": "cirrus",
+    "clockOffset": "localtime",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium"
+   },
+   "install": "Boot the CD, or for a non-bootable CD (BackOffice) install MS-DOS 6.22 first, copy I386 to a FAT disk and run WINNT /B. Keep the boot partition under 4 GB (FAT 2 GB). Install SP6a afterwards. The PCnet card uses the inbox AMD PCNET driver. GUI setup asks for the CD key. The standard VGA card only gives 640x480 in NT 4.0 (choosing 800x600 there leaves a blank screen: boot the [VGA mode] entry to recover). With the Cirrus card, install the inbox Cirrus Logic display driver from I386 for 800x600 and up.",
+   "status": "measured",
+   "measured": "2026-12-13 Morpheus 9.1.2.1, QEMU 10.2.1: NT 4.0 Server (BackOffice 4.0) through text setup and into GUI setup. CPU model pentium2 blue-screens on first boot (STOP 0x1E in hal.dll); pentium works.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "virtio-win never covered NT 4.0"
+   }
+  },
+  {
+   "id": "win2000",
+   "name": "Windows 2000 Professional / Server",
+   "family": "Windows NT",
+   "media": "byo",
+   "osType": "windows",
+   "native": {
+    "memoryMB": 512,
+    "diskGB": 16,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "clockOffset": "localtime",
+    "usbTablet": false,
+    "cpuModel": "pentium3"
+   },
+   "status": "measured",
+   "measured": "Windows 2000 Professional installs on KVM with this profile unchanged (text and GUI setup quick), gets DHCP and pings the internet by name (2026-12-14).",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "virtio-win starts at XP / 2003"
+   }
+  },
+  {
+   "id": "winxp",
+   "name": "Windows XP (x86)",
+   "family": "Windows NT",
+   "media": "byo",
+   "osType": "windows",
+   "native": {
+    "memoryMB": 1024,
+    "diskGB": 20,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "clockOffset": "localtime"
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: XP Pro SP3 text Setup sees the IDE disk (atapi), copies files, first boot from disk and GUI Setup run (needs disk io=threads, applied by the helper)",
+   "install": "Boot the XP CD. Text Setup: Enter, create the partition, NTFS (Quick). After the reboot GUI Setup continues from the disk.",
+   "virtio": {
+    "state": "works",
+    "version": "virtio-win 0.1.173 (xp\\x86)",
+    "detail": "Measured 2026-12-15 on XP Pro SP3: Found New Hardware installs NetKVM (DHCP, ping) and viostor (1 GB virtio disk in DiskPart) from the ISO. Install on IDE/rtl8139 first, add the drivers, then switch."
+   }
+  },
+  {
+   "id": "win2003",
+   "name": "Windows Server 2003 / R2",
+   "family": "Windows NT",
+   "media": "byo",
+   "osType": "windows.server.2003",
+   "native": {
+    "memoryMB": 1024,
+    "diskGB": 20,
+    "nicType": "e1000"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "clockOffset": "localtime"
+   },
+   "status": "measured",
+   "virtio": {
+    "state": "partial",
+    "version": "virtio-win 0.1.173 (2k3\\amd64)",
+    "detail": "Measured 2026-12-16 on Server 2003 R2 x64: NetKVM 52.80.104.17300 works (unsigned, Continue Anyway; DHCP, ping). viostor fails with Code 39, so keep disks on IDE."
+   },
+   "measured": "2026-12-16 Morpheus 9.1.2.1: Server 2003 R2 Standard x64 (2 CDs) on 2 GB, 20 GB IDE, e1000. Boot order CD first for the empty disk; text and GUI setup fast on KVM; after the first logon R2 setup asks for CD2 (swap the CD). DHCP and ping work; Morpheus stop shuts it down cleanly."
+  },
+  {
+   "id": "winvista",
+   "name": "Windows Vista / 7 / Server 2008",
+   "family": "Windows NT",
+   "media": "byo",
+   "osType": "windows.server.2008",
+   "native": {
+    "memoryMB": 2048,
+    "diskGB": 40,
+    "nicType": "e1000",
+    "rootBus": "sata"
+   },
+   "overlay": {
+    "cdromBus": "sata",
+    "videoModel": "vga",
+    "clockOffset": "localtime"
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: Windows 7 SP1 x86 DVD boots to Install Windows on the SATA (AHCI) root disk with e1000. Vista itself not tested.",
+   "virtio": {
+    "state": "works",
+    "version": "virtio-win 0.1.173 (w7\\x86)",
+    "detail": "Measured 2026-12-15 on Windows 7 Pro SP1 x86: pnputil -i -a NetKVM and viostor (accept the Red Hat prompt); DHCP, ping, 1 GB virtio disk in DiskPart. Vista itself not tested."
+   }
+  },
+  {
+   "id": "os2-warp",
+   "name": "OS/2 Warp 3 / Warp 4",
+   "family": "OS/2",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 64,
+    "diskGB": 2
+   },
+   "overlay": {
+    "nicModel": "pcnet",
+    "videoModel": "vga",
+    "soundModel": "sb16",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium3",
+    "vcpus": 1
+   },
+   "status": "measured",
+   "measured": "OS/2 Warp Connect (Warp 3) installs and boots to the Workplace Shell desktop (2026-12-14). Warp 4 stops at Diskette 2.",
+   "install": "Warp 3 / Warp Connect: attach the CD, boot Disk 0 (Floppy A:, boot), swap to Disk 1 when asked; the rest installs from CD. Advanced install, accept the predefined partition (restart with Disk 0 and 1 again), HPFS. At the end the 'Select OK to shut down' dialog can hang: Ctrl+Alt+Del boots to the desktop. Warp 4 still stops at Diskette 2.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "No virtio drivers for Warp 3 / 4"
+   }
+  },
+  {
+   "id": "arcaos",
+   "name": "ArcaOS 5 / eComStation 2",
+   "family": "OS/2",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 2048,
+    "diskGB": 20
+   },
+   "overlay": {
+    "nicModel": "pcnet",
+    "videoModel": "cirrus",
+    "soundModel": "ac97",
+    "vcpus": 1
+   },
+   "status": "measured",
+   "virtio": {
+    "state": "untested",
+    "version": "",
+    "detail": "eComStation 2.1 has no virtio drivers; ArcaOS 5 not checked"
+   },
+   "install": "Use the Cirrus video card: with the standard VGA card the second install phase (and the desktop) hangs at PMSHELL.EXE with one CPU busy (eComStation 2.1, VESA video driver). Boot the CD with default values; the GUI installer takes mouse clicks (Alt keys are ignored), dialogs take Enter. Registration needs your own key. On a blank disk the Volume Manager opens: Volume > Create new > Standard (bootable), C:, whole disk, System > Save changes, F3. Format HPFS or JFS. The PCnet network card is detected. Morpheus gives the VM 32 vCPU slots: keep 1 vCPU.",
+   "measured": "2026-12-16 Morpheus 9.1.2.1, QEMU 10.2.1, Xeon 6325P host: eComStation 2.1 installed on KVM with 1 vCPU, Cirrus video, PCnet NIC, 1 GB RAM, IDE disk; boots to the desktop, DHCP works and it pings the internet. With the standard VGA card the second install phase hangs at PMSHELL.EXE (CPU model, ACPI/APIC, sound, USB, NIC and TCG made no difference). ArcaOS 5 itself not yet tested."
+  },
+  {
+   "id": "netware3",
+   "name": "Novell NetWare 3.12",
+   "family": "NetWare",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 64,
+    "diskGB": 2,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "nicModel": "ne2k_isa",
+    "isaNic": {
+     "iobase": 768,
+     "irq": 10
+    },
+    "diskGeometry": {
+     "cyls": 1024,
+     "heads": 16,
+     "secs": 63,
+     "trans": "none"
+    },
+    "videoModel": "cirrus",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium3",
+    "vcpus": 1,
+    "hyperv": false,
+    "hpet": false
+   },
+   "status": "measured",
+   "install": "The CD is not bootable: boot an MS-DOS 6.22 CD or floppy with a CD driver (the CD boot image becomes A:, so a real floppy is B:). FDISK a small DOS partition (60 MB), FORMAT C: /S, then run INSTALL from <CD>\\NETWARE.312\\ENGLISH (copying the CD to a FAT16 transfer disk first works well). SERVER.EXE comes from your licence diskette (SYSTEM_1). In INSTALL.NLM create the NetWare partition and SYS, mount SYS, then copy system and public files (F6 to give the CD path). AUTOEXEC.NCF: put MOUNT ALL before LOAD NE2000 PORT=300 INT=A (the first NE2000 load right after boot can fail its RAM test); for TCP/IP add a second frame ETHERNET_II, LOAD TCPIP and BIND IP (3.12 rejects subnet-zero masks such as /25).",
+   "measured": "2026-12-14 Morpheus 9.1.2.1, QEMU 10.2.1: NetWare 3.12 (5-user) installs and boots unattended; IPX bound, IP answers ping. The 1993 IDE.DSK corrupts volumes on a BIOS-translated disk, so the root disk gets a fixed 1024/16/63 geometry (504 MB visible). 3.12 has no driver for any PCI NIC QEMU offers: the NIC is moved to the ISA bus as an NE2000 (port 300, IRQ 10) on the same Morpheus network and MAC. Needs helper 0.3.5.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "No virtio drivers for NetWare"
+   }
+  },
+  {
+   "id": "netware",
+   "name": "Novell NetWare 4.11 to 6.5",
+   "family": "NetWare",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 1024,
+    "diskGB": 8
+   },
+   "overlay": {
+    "nicModel": "pcnet",
+    "videoModel": "cirrus",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium3",
+    "cpuFeaturesOff": [
+     "pcid",
+     "spec-ctrl",
+     "ssbd",
+     "ibpb",
+     "virt-ssbd",
+     "amd-ssbd",
+     "amd-no-ssb",
+     "aes",
+     "x2apic",
+     "tsc-deadline",
+     "hypervisor",
+     "arat"
+    ]
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: NetWare 5 and 6.5 CDs boot straight into the installer; 6.5 default install creates DOS partition and SYS, copies files and picks CNEAMD.LAN for the PCnet NIC. 6.5 SP0 installs, but every first boot abends loading the GUI/Java modules (A3112.NLM); not solved yet. 2026-12-13: still abends after EMSECURE.NLM in stage 5 with pentium3 or qemu32 and 1 vCPU. Round 5: with the Proxmox community recipe (pentium3 with modern CPU flags masked, 1 vCPU, cirrus) EMSECURE.NLM now loads; A3112.NLM reports 'PUB EXISTS' (recovered) and the server stops at JNET.NLM. Next to try: the NetWare 6.5 SP8 overlay CD.",
+   "install": "Boot the CD. Use at least 512 MB for NetWare 5 and 1 GB for 6.5. NetWare 4.x CDs are not bootable (3.12 has its own profile): boot DOS from Floppy A: with a CD driver, then run INSTALL.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "No virtio drivers for NetWare 4.11 to 6.5"
+   }
+  },
+  {
+   "id": "sco",
+   "name": "SCO OpenServer 5 / UnixWare 7",
+   "family": "Unix",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 256,
+    "diskGB": 8
+   },
+   "overlay": {
+    "nicModel": "pcnet",
+    "videoModel": "vga",
+    "usbTablet": false,
+    "cpuModel": "pentium3",
+    "qemuArgs": [
+     "-no-fd-bootchk"
+    ]
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: UnixWare 7.1 boots install disk 1 (needs -no-fd-bootchk: the disk has no boot signature), takes disk 2 and the HBA disk, finds the IDE CD and the PCnet NIC, and installs on the 60-day evaluation license. OpenServer 5.0.5 CD boots straight to the installer.",
+   "install": "UnixWare 7.x: boot Floppy A: = installation disk 1, swap to disk 2 and the HBA disk when asked, F8 defers licensing (60-day eval), pick AMD PCnet, F8 defers TCP/IP. OpenServer 5: boot the CD; at 'installation media device' choose IDE CD-ROM on the secondary controller, master. OpenServer needs your license number and code.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None known for OpenServer 5 / UnixWare 7"
+   }
+  },
+  {
+   "id": "att-svr4",
+   "name": "AT&T UNIX System V/386 R4",
+   "family": "Unix",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 64,
+    "diskGB": 1
+   },
+   "overlay": {
+    "nicModel": "pcnet",
+    "videoModel": "vga",
+    "usbTablet": false,
+    "cpuModel": "pentium3",
+    "vcpus": 1,
+    "diskGeometry": {
+     "cyls": 1024,
+     "heads": 16,
+     "secs": 63,
+     "trans": "none"
+    }
+   },
+   "status": "measured",
+   "measured": "2026-12-16 Morpheus 9.1.2.1, QEMU 10.2.1: AT&T UNIX System V/386 Release 4.0 Version 2.1 installs from its 1.44 MB floppy set and boots to a console login. The root disk needs a fixed 1024/16/63 geometry: otherwise the kernel panics with 'HD controller: command aborted'. Swap floppies in place (change the media without ejecting first); an eject then insert makes the floppy driver fail. This floppy set has no TCP/IP or network driver.",
+   "install": "Boot the Foundation Set disk 1, then Base System disk 2: 100% UNIX partition, ufs root, defaults. When it says reboot, remove the floppy and boot the disk; choose F (floppy) and feed Base System disks 3 to 10. Set the root, install and service passwords and the node name. If your images are CCOPY .DCF files, strip the 162-byte header to get raw 1.44 MB images. Shut down with 'shutdown -y -g0 -i0'.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None available (1990 release)"
+   }
+  },
+  {
+   "id": "solaris-x86",
+   "name": "Solaris 2.5.1 to 10 (x86)",
+   "family": "Unix",
+   "media": "byo",
+   "osType": "other.64",
+   "native": {
+    "memoryMB": 2048,
+    "diskGB": 20,
+    "nicType": "e1000"
+   },
+   "overlay": {
+    "videoModel": "vga"
+   },
+   "status": "measured",
+   "measured": "2026-12-13 Morpheus 9.1.2.1, QEMU 10.2.1: Solaris 10 5/09 installs and boots to the Java Desktop. Solaris 2.6 hangs at 'Enumerating buses'; 7 asserts in pci1275.c; 8 cannot mount its root from the IDE CD. Solaris 10 1/06 boots to the installer. Solaris 2.5.1 (DCA floppy + CD) reaches the interactive installer with cpuModel pentium2. 2026-12-13: Solaris 10 1/06 installs and boots with cpuModel pentium3 (its 64-bit kernel reboot-loops on newer CPU models; 1/06 has no e1000g driver). Solaris 2.5.1 installs fully but its first disk boot resets or hangs. Solaris 7 with pentium2 and 1 vCPU passes the device scan, then still asserts in pci1275.c; Solaris 8's boot floppy says 'Cannot read fdisk table'. Round 5: masking PSE from the CPU (cpuFeaturesOff ['pse'], the os2museum fix for Solaris 2.5.1/2.6 on modern Intel CPUs) with ACPI off and 1 vCPU lets the 2.5.1 kernel print its banner, then it hangs in the driver probe. Solaris 2.6 DCA still hangs at 'Enumerating buses'. Solaris 8 with cdromBus scsi (LSI or AMD 53C974) sees the controller but never offers the CD as a boot device. isapc cannot be used under libvirt (no PCI bus for IDE).",
+   "install": "Solaris 10: boot the DVD, choose the console text installer. On the disk screen press F4 Edit and create a Solaris fdisk partition over the whole disk before auto-layout. e1000g0 takes DHCP. Solaris 2.5.1: boot the DCA floppy from Floppy A:, enter the CD's code (10) at the boot device menu, and set the VM's cpuModel to pentium2 (with the default CPU the kernel resets right after loading).",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None for Solaris 2.5.1 to 10 (virtio came with illumos)"
+   }
+  },
+  {
+   "id": "opensolaris",
+   "name": "OpenSolaris 2008.11 to 2009.06",
+   "family": "Unix",
+   "media": "free",
+   "mediaUrl": "https://archive.org/details/sun-microsystems-opensolaris-2008.11",
+   "osType": "other.64",
+   "native": {
+    "memoryMB": 4096,
+    "diskGB": 30,
+    "nicType": "e1000",
+    "rootBus": "sata"
+   },
+   "overlay": {
+    "cdromBus": "ide",
+    "videoModel": "vga"
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: OpenSolaris 2008.11 live CD boots to the keyboard prompt with the CD on IDE. With the CD on SATA the live image fails to mount and drops to maintenance mode.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None (2008.11 predates illumos virtio)"
+   }
+  },
+  {
+   "id": "openindiana",
+   "name": "OpenIndiana (illumos)",
+   "family": "Unix",
+   "media": "free",
+   "mediaUrl": "https://www.openindiana.org/downloads/",
+   "osType": "other.64",
+   "native": {
+    "memoryMB": 4096,
+    "diskGB": 30,
+    "nicType": "e1000",
+    "rootBus": "sata"
+   },
+   "overlay": {
+    "cdromBus": "sata",
+    "videoModel": "vga"
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: OpenIndiana Hipster 2026.10 text ISO: installer boots, root disk on SATA (c2t0d0), e1000 network up",
+   "virtio": {
+    "state": "untested",
+    "version": "built in (vioif, vioblk, vioscsi)",
+    "detail": "Built into illumos; not measured here (the live CD stopped at 'No rootfs module' on the test VM)"
+   }
+  },
+  {
+   "id": "beos",
+   "name": "BeOS R5",
+   "family": "BeOS",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 256,
+    "diskGB": 4
+   },
+   "overlay": {
+    "nicModel": "ne2k_pci",
+    "videoModel": "vga",
+    "soundModel": "sb16",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium3"
+   },
+   "status": "measured",
+   "measured": "2026-12-16 Morpheus 9.1.2.1, QEMU 10.2.1: BeOS 5.0.3 Pro INSTALLED and boots from the disk to the desktop. Split the bin/cue into one ISO per track (2352 to 2048 bytes per sector); track 1 (bootable) is the first IDE CD, track 2 (x86 BFS) the second. 1 vCPU. The kernel needs boot menu (hold Space) > Safe mode options > Don't call the BIOS on every boot, from the CD and from the disk; without it the screen stays grey. Video runs on the fail-safe 640x480 driver (no BeOS driver for the QEMU cards). The NE2000 PCI card is found and sends DHCP requests; a lease was not confirmed. Typed letters did not reach BeOS apps from the QEMU console (Enter, Tab, Space and arrows did), so console-only testing is limited.",
+   "install": "Partition the disk first (one bootable type 0xEB partition) or use Drive Setup. Attach the two per-track ISOs as CDs, 1 vCPU, boot menu: Space, Safe mode options > Don't call the BIOS, Return, Continue booting. In the installer pick the partition, Initialize it as BFS, Begin (the copy is slow, about 45 minutes here), and install the Be boot manager (5 s timeout) so the disk boots. Then set the boot order to disk. Shut down from the Be menu.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None available"
+   }
+  },
+  {
+   "id": "haiku",
+   "name": "Haiku R1",
+   "family": "BeOS",
+   "media": "free",
+   "mediaUrl": "https://www.haiku-os.org/get-haiku/",
+   "osType": "other.64",
+   "native": {
+    "memoryMB": 2048,
+    "diskGB": 16
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "soundModel": "ac97"
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: Haiku R1/beta6 x86_64 anyboot: boots to the Install/Try welcome screen on IDE",
+   "virtio": {
+    "state": "works",
+    "version": "built in (R1/beta6)",
+    "detail": "Measured 2026-12-14: boots to the desktop with a virtio NIC and shows the network device (lease not confirmed). virtio block and SCSI drivers ship too."
+   }
+  },
+  {
+   "id": "openstep",
+   "name": "OPENSTEP 4.2 (Intel)",
+   "family": "NeXT",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 128,
+    "diskGB": 2
+   },
+   "overlay": {
+    "nicModel": "ne2k_pci",
+    "videoModel": "vga",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium3",
+    "cdromBus": "ide",
+    "cdromTarget": "hdd",
+    "hyperv": false,
+    "hpet": false,
+    "vcpus": 1
+   },
+   "install": "Build a patched boot CD from your own OPENSTEP 4.2 User CD with the community project onionmixer/OPENSTEP-BOOTCD-INTEL (adds the EIDE 4.03 driver and a kernel fix for the missing EOI on spurious IRQ 15; for the English CD set BASE=3004 in mkopenstepiso.sh, the script's default 3797 is the Japanese CD). Import the built ISO, provision this profile: the CD goes on the IDE secondary slave with the master slot empty, 1 vCPU, pentium3. At the prompts type 1 (English), 1 (prepare), 1 (no extra drivers), 1 (install on IDE Disk #1), 1 (whole disk), 1 (start). Phase 1 copies the base system (about 15 min); restart from the disk with the CD still attached; phase 2 GUI: Summary of Devices > Save > Save Anyway (VGA), then Install all packages (about 25 min), Restart. Mouse moves at roughly 0.44x.",
+   "status": "measured",
+   "measured": "2026-12-14 Morpheus 9.1.2.1, QEMU 10.2.1: the stock CD fails with 'FATAL ATAPI Command 28'. The patched boot CD built from the English User CD boots without floppies, installs to the 2 GB IDE disk and boots to the Workspace Manager desktop; Log Out > Power Off works. NeXTSTEP 3.3 is separate: its CD needs a SCSI card; on the emulated AMD 53C974 (Additional Drivers floppy) the CD is found, then the installer rejects every floppy when it copies the boot drivers.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None available"
+   }
+  },
+  {
+   "id": "linux-classic",
+   "name": "Classic Linux (Slackware, Red Hat 5 to 9, Debian 2 to 4, SUSE 6 to 9)",
+   "family": "Linux",
+   "media": "free",
+   "mediaUrl": "https://cdimage.debian.org/cdimage/archive/",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 256,
+    "diskGB": 8,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "usbTablet": false,
+    "cpuModel": "pentium3"
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: Debian 4.0r9 netinst (rtl8139 DHCP) and Debian 2.1 (Linux 2.2.12) installers run with the pentium3 CPU model. Red Hat 6.2 CD 1 boots to the installer's language screen.",
+   "install": "Red Hat 5 to 9, Debian 2.1 and later CDs boot directly. Slackware 3.x and other pre-1998 CDs are not bootable: boot their boot/root floppy images from the Floppy A: picker with the CD attached.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None for these releases (virtio is built into Linux 2.6.24 and later)"
+   }
+  },
+  {
+   "id": "bsd-classic",
+   "name": "Classic BSD (FreeBSD 2 to 6, NetBSD, OpenBSD)",
+   "family": "BSD",
+   "media": "free",
+   "mediaUrl": "http://ftp-archive.freebsd.org/pub/FreeBSD-Archive/old-releases/",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 256,
+    "diskGB": 8,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "usbTablet": false
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: FreeBSD 4.11 sysinstall, NetBSD 1.5.2 sysinst and OpenBSD 2.6 install prompt all reach their installers on IDE. NIC set to rtl8139 (rl/rtk): OpenBSD 2.6 and NetBSD 1.5 have no e1000 driver.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None in these releases (built in from FreeBSD 9.0, NetBSD 6.0, OpenBSD 5.x)"
+   }
+  },
+  {
+   "id": "qnx",
+   "name": "QNX 4 / QNX 6",
+   "family": "QNX",
+   "media": "byo",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 256,
+    "diskGB": 4
+   },
+   "overlay": {
+    "nicModel": "rtl8139",
+    "videoModel": "vga",
+    "usbTablet": false,
+    "cpuModel": "pentium3",
+    "vcpus": 1
+   },
+   "status": "measured",
+   "measured": "2026-12-14 Morpheus 9.1.2.1, QEMU 10.2.1: QNX 4.25 installs from the original install CD and boots from disk. With the owner's licences, re-running the installer CD over the installed system (Allow Upgrades F7, Existing QNX4 Partition) opens the Product Installer, where Edit > Licenses > Add (F9) takes more licence numbers; TCP/IP, Photon, Voyager, Watcom C/C++ and the SDKs then install. TCP/IP works on rtl8139 with Net.rtl (static address, gateway ping, DNS, internet). The emulated tulip NIC drops every received frame larger than an ARP reply. Photon started from the installed disk hangs the screen on std VGA, so its autostart (/etc/config/bin/ph.1) is renamed. The 2010 update CD loops asking for the install CD; the QNX 6.3.0 SP3 Runtime Kit CD stalls at the loader. The free QNX 4 demo floppy works: see profile qnx4-demo.",
+   "install": "QNX 4.25: boot the original 4.25 install CD (not the 2010 update CD), 128 MB, 1 vCPU, nicModel rtl8139. Enter your own licence numbers at 'Add Licenses'. For TCP/IP, in /etc/config/sysinit.1 load /bin/Net.rtl (the installer writes Net.tulip), set the address in the TCP/IP dialog, and add a default route to /etc/config/bin/tcpip.1.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None for QNX 4 / 6 (virtio arrived in QNX 7)"
+   }
+  },
+  {
+   "id": "qnx4-demo",
+   "name": "QNX 4 1.44M Demo Disk (Photon + Voyager)",
+   "family": "QNX",
+   "media": "free",
+   "mediaUrl": "http://toastytech.com/guis/qnxdemo.html",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 64,
+    "diskGB": 1
+   },
+   "overlay": {
+    "nicModel": "tulip",
+    "videoModel": "vga",
+    "acpi": false,
+    "usbTablet": false,
+    "cpuModel": "pentium3"
+   },
+   "install": "Nothing to install: the demo runs from RAM. Unzip the network version (qnxdemo.dat is a raw 1.44 MB floppy image), add it as a virtual image, then Lab VMs > Floppy A: = that image with 'boot from it' ticked and power-cycle. Press Space, F1 (keyboard), Space past the COM-port warning, click I Accept, F2 in Display Configuration. The VM needs one vCPU (Morpheus exposes 32 vCPU slots by default).",
+   "status": "measured",
+   "measured": "2026-12-13 Morpheus 9.1.2.1, QEMU 10.2.1: boots from floppy into the Photon microGUI and the Voyager browser (built-in web server pages) with cpuModel pentium3, 1 vCPU and the DEC tulip NIC (the demo has no driver for ne2k_pci; tulip is detected). DHCP query got no lease on the lab network.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None for QNX 4"
+   }
+  },
+  {
+   "id": "reactos",
+   "name": "ReactOS",
+   "family": "Other free",
+   "media": "free",
+   "mediaUrl": "https://reactos.org/download/",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 1024,
+    "diskGB": 10,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "soundModel": "ac97",
+    "clockOffset": "localtime"
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: ReactOS 0.4.15 Setup installs to the IDE disk (UniATA), boots from disk into the second-stage wizard",
+   "virtio": {
+    "state": "untested",
+    "version": "",
+    "detail": "None built in; not tested with virtio-win"
+   }
+  },
+  {
+   "id": "kolibrios",
+   "name": "KolibriOS",
+   "family": "Other free",
+   "media": "free",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 256,
+    "diskGB": 1,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "soundModel": "ac97",
+    "usbTablet": false
+   },
+   "status": "measured",
+   "mediaUrl": "https://kolibrios.org/",
+   "install": "Live CD: boots straight to the desktop from the ISO, no install needed. Network comes up by DHCP (zeroconf) on rtl8139; test with SHELL: /sys/network/ping <host>.",
+   "measured": "2026-12-14 Morpheus 9.1.2.1, QEMU 10.2.1: KolibriOS 0.7.7.0 CD boots to the desktop at 1024x768 (MTRR warning only), DHCP on rtl8139, pings the gateway and www.google.com.",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "Measured 2026-12-14 on 0.7.7.0: virtio NIC sends nothing, virtio disk never read"
+   }
+  },
+  {
+   "id": "minix3",
+   "name": "MINIX 3",
+   "family": "Unix",
+   "media": "free",
+   "mediaUrl": "https://www.minix3.org/",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 512,
+    "diskGB": 8,
+    "nicType": "e1000"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "usbTablet": false
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: MINIX 3.3.0 CD boots to the login prompt (IDE CD c0d2)",
+   "virtio": {
+    "state": "works",
+    "version": "built in (3.3.0)",
+    "detail": "Measured 2026-12-14: virtio-blk finds a 1 GB virtio disk at boot; a virtio-net driver ships too (not tested)"
+   }
+  },
+  {
+   "id": "hurd",
+   "name": "GNU Hurd (Debian GNU/Hurd i386)",
+   "family": "Unix",
+   "media": "free",
+   "mediaUrl": "https://cdimage.debian.org/cdimage/ports/latest/hurd-i386/",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 2048,
+    "diskGB": 16,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "usbTablet": false
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: Debian GNU/Hurd 2025 NETINST: GRUB menu and the debian-installer run",
+   "virtio": {
+    "state": "untested",
+    "version": "",
+    "detail": "Not checked yet"
+   }
+  },
+  {
+   "id": "templeos",
+   "name": "TempleOS",
+   "family": "Other free",
+   "media": "free",
+   "mediaUrl": "https://templeos.org/",
+   "osType": "other.64",
+   "native": {
+    "memoryMB": 1024,
+    "diskGB": 4,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "soundModel": "pcspk",
+    "usbTablet": false
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: TempleOS V5.03 CD boots to the desktop and offers to install to the hard drive",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None available"
+   }
+  },
+  {
+   "id": "helenos",
+   "name": "HelenOS",
+   "family": "Other free",
+   "media": "free",
+   "mediaUrl": "https://www.helenos.org/",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 512,
+    "diskGB": 4,
+    "nicType": "e1000"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "usbTablet": false
+   },
+   "status": "measured",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: HelenOS 0.14.1 ia32 boots to its desktop and terminal",
+   "virtio": {
+    "state": "works",
+    "version": "built in (0.14.1)",
+    "detail": "Measured 2026-12-14: virtio-net comes up as net/eth1 (no IPv4 lease in the test) and the virtio disk is found"
+   }
+  },
+  {
+   "id": "visopsys",
+   "name": "Visopsys",
+   "family": "Other free",
+   "media": "free",
+   "mediaUrl": "https://visopsys.org/",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 512,
+    "diskGB": 4,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "usbTablet": false
+   },
+   "status": "broken",
+   "measured": "2026-12-12 Morpheus 9.1.2.1, QEMU 10.2.1: Visopsys 0.74 kernel starts but stops with 'No disks have been registered' (also with ACPI/APIC off and a Pentium III CPU)",
+   "virtio": {
+    "state": "untested",
+    "version": "",
+    "detail": "Not checked yet"
+   }
+  },
+  {
+   "id": "syllable",
+   "name": "Syllable Desktop / AtheOS",
+   "family": "BeOS",
+   "media": "free",
+   "mediaUrl": "https://sourceforge.net/projects/syllable/",
+   "osType": "other.32",
+   "native": {
+    "memoryMB": 512,
+    "diskGB": 8,
+    "nicType": "rtl8139"
+   },
+   "overlay": {
+    "videoModel": "vga",
+    "soundModel": "ac97",
+    "usbTablet": false,
+    "cpuModel": "pentium3"
+   },
+   "status": "measured",
+   "virtio": {
+    "state": "none",
+    "version": "",
+    "detail": "None (Syllable 0.6.7 and AtheOS 0.3.7 ship no virtio drivers)"
+   },
+   "measured": "2026-12-16: Syllable Desktop 0.6.7 installs from its CD (GRUB entry Virtual Machine > VirtualBox, i.e. no ACPI/SMP); partition the disk first (one bootable type 0x2a partition), installer formats it, copies files and puts GRUB in the MBR; boots from disk, root / root, DHCP and ping work. AtheOS 0.3.7 also installs (GRUB from a FAT partition, run 'unmount /inst' before reset), static IP, ping."
+  },
+  {
+   "id": "openvms-x86",
+   "name": "VSI OpenVMS x86-64 (V9.2-3 Community or licensed)",
+   "family": "OpenVMS",
+   "media": "byo",
+   "mediaUrl": "https://vmssoftware.com/community/",
+   "mediaNote": "VSI Community Program ships a pre-installed system disk (e.g. X86_V923-comm-2026.vmdk + X86_V923-comm-2026-flat.vmdk; the flat file is a raw disk) with a one-year licence, not an installer ISO. Convert with qemu-img convert -O qcow2 and import it as a qcow2 virtual image with uefi=true. Licensed customers can instead boot the V9.2-x installation ISO on the SATA CD.",
+   "osType": "other.64",
+   "native": {
+    "machineType": "q35",
+    "uefi": true,
+    "rootBus": "sata",
+    "nicType": "e1000",
+    "cores": 2,
+    "memoryMB": 4096,
+    "diskGB": 16,
+    "bootFrom": "disk",
+    "waitForMorpheus": false
+   },
+   "overlay": {
+    "hyperv": false,
+    "hpet": false,
+    "nicModel": "e1000e",
+    "diskIo": "threads"
+   },
+   "console": "serial COM1 (virsh console <vm>); BOOTMGR> BOOT DKA0 (SATA) or OPA0 for the graphics guest console on V9.2-3+",
+   "status": "measured",
+   "measured": "2026-12-16 Morpheus 9.1.2.1, QEMU 10.2.1: VSI Community 2026 disk (X86_V923-comm-2026 flat vmdk -> qcow2, image uefi=true) on q35 + OVMF (secure off), SATA root, 2 vCPU, 4 GB, overlay e1000e/HPET off/Hyper-V off/io threads. BOOTMGR on serial COM1, BOOT DKA0 boots V9.2-3 to login in ~30 s; IE0 gets DHCP, ping to internet works; SSH, Apache, Samba start. Community PAKs expire 31-JAN-2027.",
+   "install": "Import the system disk (qcow2 or vmdk) on the Media tab with 'Boot disk needs UEFI' ticked, then provision with it as boot media: the disk becomes the root volume on SATA. The plugin applies the overlay and starts the VM on the host (Morpheus keeps showing 'waiting for network' because the guest has no agent). On serial COM1 type BOOT DKA0 at BOOTMGR>.",
+   "virtio": {
+    "state": "untested",
+    "version": "built in (V9.2-x, per VSI)",
+    "detail": "VSI lists virtio disk, virtio-scsi and virtio NIC as supported on KVM; measured here on SATA + e1000e only"
+   }
+  }
+ ],
+ "unsupported": [
+  "Classic Mac OS and Mac OS X for PowerPC or 68k",
+  "Amiga, Atari ST and other non-x86 home computers",
+  "Non-x86 Unix (SPARC Solaris, AIX on POWER, HP-UX on PA-RISC or Itanium)",
+  "SGI IRIX (MIPS workstations): KVM runs only x86 guests and QEMU has no SGI machine model that boots IRIX",
+  "Alpha and VAX systems (Tru64, OpenVMS Alpha/VAX) do not run on KVM directly; they run under an emulator (SIMH, AXPbox or Charon) inside a Linux VM"
+ ]
+}
