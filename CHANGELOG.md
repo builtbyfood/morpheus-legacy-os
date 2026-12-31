@@ -2,6 +2,13 @@
 
 Plugin versions are in `plugin/build.gradle`; helper versions are `VERSION` in `legacy-os-overlayd.py`. All measurements were on HPE Morpheus 9.1.2.1 with QEMU 10.2.1 and libvirt 12.0.0.
 
+## 0.2.23 (helper 0.4.0-test1)
+- Helper: adds the overlay to Morpheus's own `<vm>.tmp.xml` before Morpheus defines it, so the first definition after a rebuild already has the legacy hardware. The re-apply after a define stays as the fallback.
+- Helper: a CD-ROM that already has a usable target name keeps it. Before, `hdc` could become `hdd` after a rebuild, and a Morpheus snapshot failed with "no disk named 'hdc'".
+- Helper: keeps the `morpheus:` prefix in Morpheus's metadata block (it became `ns0:`).
+- `touch /etc/legacy-os-lab/no-inject` on a host turns the new step off without a restart.
+- Measured on one VM (Syllable/AtheOS profile family): six memory Reconfigures, a snapshot, and a start right after a Reconfigure.
+
 ## 0.2.22 (helper 0.3.5)
 - New `att-svr4` profile (AT&T UNIX System V/386 Release 4.0 Version 2.1), measured: installs from floppies and boots to a console login; needs a fixed 1024/16/63 disk geometry.
 - BeOS R5 profile measured: BeOS 5.0.3 Pro installs and boots from disk to the desktop (Don't call the BIOS on every boot).

@@ -134,6 +134,6 @@ Installs happen in the Morpheus **instance console** (the HTML5 console on the i
 Lab VMs are ordinary Morpheus instances. Start, stop, snapshot, clone and delete them the normal way. The overlay follows the VM: it is written on every host of the cluster, and the helper re-applies it after any Morpheus redefine.
 
 - **Delete** a VM in Morpheus, then **Remove overlay** in Lab VMs to tidy the hosts (the row shows "not defined").
-- **Reconfigure** (memory, disk, network) keeps the overlay: Morpheus redefines the domain, the helper puts the legacy hardware back. A running VM needs a power cycle for the hardware part to take effect.
+- **Reconfigure** (memory, disk, network) keeps the overlay: Morpheus redefines the domain, and the helper adds the legacy hardware to the new definition or puts it back right after. Wait until the Reconfigure has finished before you start the VM. A running VM needs a power cycle for the hardware part to take effect.
 - **Change hardware** that the profile set (CPU model, NIC model, vCPU slots and so on): edit `/etc/legacy-os-lab/overlays/<uuid>.json` on the hosts and press **Re-apply**, as described in [host-helper.md](host-helper.md#changing-a-vms-overlay).
 - **Switch to virtio** after installing drivers in the guest: see [virtio.md](virtio.md).

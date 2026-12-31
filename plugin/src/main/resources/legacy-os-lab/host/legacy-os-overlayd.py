@@ -10,16 +10,28 @@ overlay file, rewrites the persistent definition to match the overlay.
 Overlay files: <dir>/<domain-uuid>.json, searched in OVERLAY_DIRS (first hit wins).
 A shared-datastore directory lets the overlay follow the VM between hosts.
 
+Since 0.4.0 the overlay is also put into Morpheus's own file before it is defined.
+A rebuild writes <kvm dir>/<vm>/<vm>.tmp.xml and defines it from there about 0.1 s
+later. Injector edits that file in between, so the first definition is already
+right and a quick start cannot boot the stock hardware. The DEFINED event path is
+unchanged and stays as the fallback. Create NO_INJECT to turn injection off.
+
 Safety rules:
+- A file is only edited when this exact overlay was already defined for this VM by
+  libvirt, and when libvirt accepts the edited XML. Morpheus undefines the VM
+  before it defines the file, so a file that libvirt refuses would lose the VM.
 - Only domains with an overlay file are touched.
 - Only the elements the overlay names are changed.
 - An overlay that would change nothing triggers no define (no event loop).
 - Any error leaves the domain as Morpheus defined it and is logged.
 """
+import ctypes
 import glob
+import hashlib
 import json
 import logging
 import os
+import struct
 import sys
 import threading
 import time
@@ -27,12 +39,17 @@ import xml.etree.ElementTree as ET
 
 import libvirt
 
-VERSION = "0.3.5"
+VERSION = "0.4.0-test1"
 
 OVERLAY_DIRS = ["/etc/legacy-os-lab/overlays", "/mnt/*/legacy-os-lab/overlays"]
 STATUS_DIR = "/run/legacy-os-lab"
 QEMU_NS = "http://libvirt.org/schemas/domain/qemu/1.0"
 ET.register_namespace("qemu", QEMU_NS)
+# Without this ElementTree writes Morpheus's block back with the prefix ns0.
+ET.register_namespace("morpheus", "https://www.morpheusdata.com")
+
+KVM_DIRS = ["/var/morpheus/kvm/vms", "/var/morpheus/kvm/local"]
+NO_INJECT = "/etc/legacy-os-lab/no-inject"
 
 log = logging.getLogger("legacy-os-overlayd")
 
@@ -175,20 +192,27 @@ def apply_overlay(root, ov):
     # --- CD-ROM bus ----------------------------------------------------------
     if ov.get("cdromBus"):
         bus = ov["cdromBus"]
-        letters = iter("cdefgh") if bus == "ide" else iter("bcdefgh")
-        used = {t.get("dev") for t in devices.findall("./disk/target")}
+        prefix = "hd" if bus == "ide" else "sd"
+        names = [prefix + ch for ch in ("cdefgh" if bus == "ide" else "bcdefgh")]
+        moving = []
+        used = set()
         for disk in devices.findall("disk"):
-            if disk.get("device") != "cdrom":
-                continue
             tgt = disk.find("target")
-            if tgt is None or tgt.get("bus") == bus:
+            if tgt is None:
                 continue
-            prefix = "hd" if bus == "ide" else "sd"
-            dev = None
-            for ch in letters:
-                if prefix + ch not in used:
-                    dev = prefix + ch
-                    break
+            if disk.get("device") == "cdrom" and tgt.get("bus") != bus:
+                moving.append((disk, tgt))
+            else:
+                used.add(tgt.get("dev"))
+        # A CD that already has a usable name keeps it: Morpheus addresses the CD by
+        # that name (a snapshot fails with "no disk named 'hdc'" otherwise).
+        chosen = {}
+        for i, (disk, tgt) in enumerate(moving):
+            if tgt.get("dev") in names and tgt.get("dev") not in used:
+                chosen[i] = tgt.get("dev")
+                used.add(chosen[i])
+        for i, (disk, tgt) in enumerate(moving):
+            dev = chosen.get(i) or next((n for n in names if n not in used), None)
             if dev is None:
                 continue
             used.add(dev)
@@ -407,9 +431,135 @@ def apply_overlay(root, ov):
     return changes
 
 
+def overlay_hash(ov):
+    return hashlib.sha256(json.dumps(ov, sort_keys=True).encode()).hexdigest()
+
+
+class Injector(threading.Thread):
+    """Edit Morpheus's <vm>.tmp.xml between its write and the define."""
+
+    CLOSE_WRITE = 0x8
+    NEW_ENTRY = 0x100 | 0x80   # IN_CREATE | IN_MOVED_TO
+    OVERFLOW = 0x4000
+    IGNORED = 0x8000
+    ONLYDIR = 0x1000000
+
+    def __init__(self, daemon):
+        super().__init__(name="injector", daemon=True)
+        self.d = daemon
+        self.libc = ctypes.CDLL(None, use_errno=True)
+        self.fd = self.libc.inotify_init1(0o2000000)  # IN_CLOEXEC
+        if self.fd < 0:
+            raise OSError(ctypes.get_errno(), "inotify_init1")
+        self.conn = libvirt.open(daemon.uri)  # own connection: never waits for a define
+        self.watches = {}  # wd -> (path, is_parent)
+
+    def watch(self, path, parent):
+        mask = self.NEW_ENTRY if parent else self.CLOSE_WRITE
+        wd = self.libc.inotify_add_watch(self.fd, os.fsencode(path), mask | self.ONLYDIR)
+        if wd >= 0:
+            self.watches[wd] = (path, parent)
+        elif parent:
+            log.info("inject: %s not watched: %s", path, os.strerror(ctypes.get_errno()))
+
+    def scan(self):
+        for base in KVM_DIRS:
+            if not os.path.isdir(base):
+                continue
+            self.watch(base, True)
+            for e in os.scandir(base):
+                if e.is_dir(follow_symlinks=False):
+                    self.watch(e.path, False)
+
+    def run(self):
+        while True:
+            try:
+                buf = os.read(self.fd, 65536)
+                off = 0
+                while off < len(buf):
+                    wd, mask, _, n = struct.unpack_from("iIII", buf, off)
+                    name = os.fsdecode(buf[off + 16:off + 16 + n].rstrip(b"\0"))
+                    off += 16 + n
+                    if mask & self.OVERFLOW:
+                        self.scan()
+                        continue
+                    if mask & self.IGNORED:
+                        self.watches.pop(wd, None)
+                        continue
+                    path, parent = self.watches.get(wd, (None, False))
+                    if path is None:
+                        continue
+                    if parent:
+                        sub = os.path.join(path, name)
+                        if os.path.isdir(sub) and not os.path.islink(sub):
+                            self.watch(sub, False)
+                            # the file may have been written before the watch was set
+                            self.handle(sub, name + ".tmp.xml")
+                    else:
+                        self.handle(path, name)
+            except Exception as e:  # the fallback still covers the VM
+                log.error("inject: %s: %s", type(e).__name__, e)
+                time.sleep(0.05)
+
+    def handle(self, folder, name):
+        vm = os.path.basename(folder)
+        if name != vm + ".tmp.xml" or os.path.exists(NO_INJECT):
+            return
+        path = os.path.join(folder, name)
+        t0 = time.monotonic()
+        try:
+            before = os.lstat(path)
+            with open(path, "rb") as fh:
+                root = ET.fromstring(fh.read())
+        except FileNotFoundError:
+            return
+        except ET.ParseError as e:
+            log.info("inject %s: file not readable as XML, left alone: %s", vm, e)
+            return
+        uuid = (root.findtext("uuid") or "").strip().lower()
+        if root.tag != "domain" or not uuid or "/" in uuid or root.findtext("name") != vm:
+            return
+        overlay = find_overlay(uuid)
+        if not overlay:
+            return
+        tmp = os.path.join(folder, ".legacy-os-inject")
+        try:
+            with open(overlay) as fh:
+                ov = json.load(fh)
+            if self.d.proven.get(uuid) != overlay_hash(ov):
+                log.info("inject %s: overlay not yet proven on this host, left to the fallback", vm)
+                return
+            changes = apply_overlay(root, ov)
+            if not changes:
+                return
+            text = ET.tostring(root, encoding="unicode")
+            self.conn.domainXMLToNative("qemu-argv", text, 0)  # raises if libvirt refuses it
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(text + "\n")
+                os.fchown(fh.fileno(), before.st_uid, before.st_gid)
+                os.fchmod(fh.fileno(), before.st_mode & 0o777)
+            now = os.lstat(path)  # raises when Morpheus has already deleted it
+            if (now.st_ino, now.st_mtime_ns, now.st_size) != (before.st_ino, before.st_mtime_ns, before.st_size):
+                log.info("inject %s: Morpheus wrote the file again, this copy dropped", vm)
+                return
+            os.replace(tmp, path)
+            log.info("inject %s: %s in %.1f ms", vm, "; ".join(changes), (time.monotonic() - t0) * 1000)
+        except FileNotFoundError:
+            log.info("inject %s: too late, left to the fallback", vm)
+        except Exception as e:
+            log.error("inject %s: left alone: %s", vm, e)
+        finally:
+            try:
+                os.unlink(tmp)
+            except FileNotFoundError:
+                pass
+
+
 class Daemon:
     def __init__(self, uri="qemu:///system"):
         self.uri = uri
+        self.proven = {}  # uuid -> hash of the overlay that libvirt accepted for it
         self.conn = None
         self.lock = threading.Lock()
         os.makedirs(STATUS_DIR, exist_ok=True)
@@ -445,8 +595,10 @@ class Daemon:
                              status["defineMs"], " (running: restart needed)" if status["restartNeeded"] else "")
                 else:
                     status["restartNeeded"] = False
+                self.proven[uuid] = overlay_hash(ov)
                 self.write_status(uuid, status)
             except Exception as e:  # never leave the daemon dead over one VM
+                self.proven.pop(uuid, None)
                 log.error("%s (%s): overlay not applied: %s", dom.name(), reason, e)
                 self.write_status(uuid, {"uuid": uuid, "error": str(e), "reason": reason})
 
@@ -460,6 +612,13 @@ class Daemon:
         self.conn.domainEventRegisterAny(None, libvirt.VIR_DOMAIN_EVENT_ID_LIFECYCLE, self.on_lifecycle, None)
         for dom in self.conn.listAllDomains():
             self.reconcile(dom, "startup")
+        try:
+            injector = Injector(self)
+            injector.scan()
+            injector.start()
+            log.info("inject: watching %d folders", len(injector.watches))
+        except Exception as e:  # injection is an extra: the event path works without it
+            log.error("inject: off: %s", e)
         log.info("legacy-os-overlayd %s listening on %s", VERSION, self.uri)
         while True:
             libvirt.virEventRunDefaultImpl()

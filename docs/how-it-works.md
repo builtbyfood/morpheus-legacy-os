@@ -24,13 +24,13 @@ flowchart LR
   N --> I[HVM instance<br/>machine type, root bus, UEFI,<br/>NIC type, memory, disk]
   O --> D[legacy-os-overlayd<br/>on every host]
   I -- libvirt define --> X[(domain XML)]
-  D -- re-applies overlay<br/>on every DEFINED event --> X
+  D -- adds overlay before the define,<br/>re-applies it on every DEFINED event --> X
 ```
 
 | Layer | Set by | Survives Reconfigure | Examples |
 |---|---|---|---|
 | **native** | The plugin, through `POST /api/instances` | Yes, Morpheus owns it | `machineType` i440fx or q35, root volume on IDE (`controllerMountPoint -1:0:7:0`) or SATA (`-1:0:8:0`), `uefi`, NIC type rtl8139 (id 12) or e1000 (id 11), memory, disk, cores |
-| **overlay** | The host helper, editing the libvirt definition | Yes, re-applied in milliseconds after every rebuild | CPU model and masked flags, vCPU slots, NIC model (ne2k_pci, pcnet, tulip, ne2k_isa, e1000e), Cirrus video, Sound Blaster 16, CD-ROM on IDE, floppy drive, Hyper-V/HPET/ACPI off, disk I/O threads, CHS geometry, TCG accelerator, extra QEMU arguments |
+| **overlay** | The host helper, editing the libvirt definition | Yes, added before the define or re-applied in milliseconds after it | CPU model and masked flags, vCPU slots, NIC model (ne2k_pci, pcnet, tulip, ne2k_isa, e1000e), Cirrus video, Sound Blaster 16, CD-ROM on IDE, floppy drive, Hyper-V/HPET/ACPI off, disk I/O threads, CHS geometry, TCG accelerator, extra QEMU arguments |
 
 Measured facts the native layer relies on (Morpheus 9.1.2.1):
 
@@ -81,6 +81,7 @@ Some guests (OpenVMS x86 is the measured case) never report a network address, s
 
 - at start-up, reconciles every defined domain that has an overlay file;
 - registers for libvirt lifecycle events and, on every `DEFINED` event (Morpheus defining or redefining a VM), reads the domain's inactive XML, applies the overlay and defines it again;
+- since 0.4.0, watches for the `<vm>.tmp.xml` that Morpheus writes for a rebuild and adds the overlay to it before Morpheus defines it, so a quick start does not boot stock hardware;
 - only touches domains that have an overlay file, and only the elements the overlay names;
 - does nothing when the overlay would change nothing, so its own define does not loop;
 - leaves the domain as Morpheus defined it if anything fails, and logs the error.

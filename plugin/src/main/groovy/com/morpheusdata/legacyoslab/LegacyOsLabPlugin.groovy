@@ -24,7 +24,7 @@ class LegacyOsLabPlugin extends Plugin {
 
     { this.renderer = new HandlebarsRenderer() }
 
-    static final String VERSION = '0.2.22'
+    static final String VERSION = '0.2.23'
 
     TokenSource tokens
     Catalog catalog

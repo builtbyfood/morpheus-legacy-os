@@ -17,7 +17,8 @@ Morpheus 9.1.2 regenerates a VM's whole libvirt domain on most Reconfigures and 
 1. connects to `qemu:///system` and registers for libvirt lifecycle events,
 2. at start-up reconciles every domain that has an overlay file,
 3. on every `DEFINED` event, reads the domain's **inactive** XML, applies the overlay and defines the result,
-4. writes a status file with what it changed.
+4. writes a status file with what it changed,
+5. since 0.4.0, also watches the VM folders under `/var/morpheus/kvm/vms` and `/var/morpheus/kvm/local`. When Morpheus writes `<vm>.tmp.xml` for a rebuild, the helper adds the overlay to that file before Morpheus defines it. Step 3 stays as the fallback.
 
 Safety rules built into it:
 
@@ -25,8 +26,11 @@ Safety rules built into it:
 - Only the elements an overlay key names are changed.
 - An overlay that would change nothing causes no define, so the helper's own define does not trigger a loop.
 - Any error leaves the domain exactly as Morpheus defined it, and is logged and written to the status file.
+- `<vm>.tmp.xml` is edited only when libvirt has already accepted this exact overlay for this VM on this host, and accepts the edited XML too. Otherwise the file stays as Morpheus wrote it.
 
-Measured re-apply time after a Morpheus rebuild: about 32 ms.
+Measured re-apply time after a Morpheus rebuild: about 32 ms. Adding the overlay to `<vm>.tmp.xml` took 21 to 77 ms in seven rebuilds and 190 ms in one; Morpheus defined the file 30 to 450 ms after that.
+
+To turn off only the `<vm>.tmp.xml` step, run `touch /etc/legacy-os-lab/no-inject` on the host. Delete the file to turn it on again. Neither needs a restart.
 
 ## Install, update, status
 
@@ -84,7 +88,7 @@ The status JSON looks like:
 {"uuid": "0f6c...", "name": "legacy-dos-01", "overlay": "/etc/legacy-os-lab/overlays/0f6c....json",
  "reason": "defined", "time": "2026-12-12T16:18:01Z",
  "changes": ["hyperv removed", "timer hpet off", "cpu model=pentium", "cdrom -> ide hdc", "nic model=ne2k_pci", "video=cirrus", "sound=sb16"],
- "daemon": "0.3.5", "defineMs": 31, "restartNeeded": false}
+ "daemon": "0.4.0-test1", "defineMs": 31, "restartNeeded": false}
 ```
 
 `restartNeeded: true` means the VM was running when the definition changed: the new hardware takes effect at its next power off and on.
@@ -141,7 +145,7 @@ Profile defaults (applied to every profile unless it overrides them): `cdromBus:
 | Key | Type | Effect | Why / who needs it |
 |---|---|---|---|
 | `diskIo` | `"threads"` (or another libvirt `io` value) | Sets `io` on every disk driver | With Morpheus's `io_uring` + `cache='none'` on NFS, SeaBIOS int13 reads of an IDE disk hang forever (BSY). `threads` fixes every BIOS-booted guest (default). |
-| `cdromBus` | `"ide"` or `"sata"`/`"scsi"` | Moves every CD-ROM to that bus (`hdc`, `hdd`, ... for IDE) | Morpheus always puts the CD on SATA; most old installers only see an ATAPI CD on IDE (default). OpenSolaris live CD fails to mount from SATA. |
+| `cdromBus` | `"ide"` or `"sata"`/`"scsi"` | Moves every CD-ROM to that bus (`hdc`, `hdd`, ... for IDE). A CD-ROM that already has a usable name keeps it. | Morpheus always puts the CD on SATA; most old installers only see an ATAPI CD on IDE (default). OpenSolaris live CD fails to mount from SATA. |
 | `cdromTarget` | `"hdd"` etc. | Puts the first CD-ROM on that target | OPENSTEP 4.2 needs the CD on the secondary slave (`hdd`). |
 | `scsiModel` | `"am53c974"`, `"lsilogic"`, ... | Sets the model of every SCSI controller, adding one if a disk is on the SCSI bus | NeXTSTEP 3.3 (AMD PCscsi driver), Solaris 8 experiments. |
 | `diskGeometry` | `{"cyls":1024,"heads":16,"secs":63,"trans":"none"}` | Fixed CHS geometry on the first disk | NetWare 3.12 `IDE.DSK` corrupts volumes on a BIOS-translated disk; 1024/16/63 with no translation fixes it (disk shows as 504 MB). |
@@ -172,5 +176,7 @@ Edit the overlay, not the domain. A hand edit of the domain XML (`virsh edit`) f
 - **Removing a key does not undo it.** The helper only applies what an overlay says. If you remove `accel`, `qemuArgs`, `cpuModel`, `diskGeometry` or `isaNic` from an overlay, the domain keeps the old setting until Morpheus rebuilds it from scratch. Undo by hand (`virsh edit`: domain `type='kvm'`, remove the `qemu:commandline` / `qemu:override` block, the `<geometry>` element) after removing the key.
 - **`cpuFeaturesOff` is written only when the CPU model is rewritten.** If the model is already right, a changed flag list is not applied. Force it by removing the `<model>` line from the CPU with `virsh edit`; the resulting define makes the helper rebuild the CPU with the new list.
 - **Things there are no keys for yet** need a hand edit, and are lost when Morpheus regenerates the domain: a second CD-ROM, an extra disk (for example a transfer disk), boot order other than floppy-first.
+- **A start right after a Reconfigure can use the old memory size.** Morpheus can send the start before it writes the new definition. The helper cannot change that order: wait until the Reconfigure has finished.
+- **Overlays edited on one host only** do not follow the VM. Press **Re-apply** while the VM is on the host with the right file: it copies that host's file over the others.
 - **Running VMs** keep their running hardware until a power off and on. Floppy media is the exception: it swaps live once the drive exists.
 - **The helper does not manage VMs without an overlay.** Adopting a VM created outside the plugin means writing an overlay file for it by hand (copy a profile's overlay and add `"profile"`).

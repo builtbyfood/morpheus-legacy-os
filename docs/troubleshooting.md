@@ -61,6 +61,9 @@ The helper changes the **persistent** definition. A running VM keeps its current
 ### My `virsh edit` change was reverted
 The helper rewrites every element its overlay names on each define. Change the overlay file instead and Re-apply. Video, CPU, NIC, CD bus and sound edits all revert this way.
 
+### A snapshot fails with "no disk named 'hdc'"
+Helper 0.3.5 and older could rename the CD-ROM from `hdc` to `hdd` after a rebuild. Update the helper to 0.4.0-test1 or newer, then Reconfigure the stopped VM once so that Morpheus writes its own CD name again.
+
 ### I removed a key from the overlay and nothing changed back
 The helper applies what is in an overlay but does not undo a key that was removed. Undo `accel`, `qemuArgs`, `cpuModel`, `diskGeometry`, `isaNic` by hand with `virsh edit`. See [host-helper.md](host-helper.md#limits-and-caveats).
 

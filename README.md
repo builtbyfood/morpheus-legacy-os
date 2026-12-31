@@ -19,7 +19,7 @@ Legacy OS Lab is a Morpheus UI plugin plus a small helper service on each HVM ho
 
 - **A catalog of 36 hardware profiles**, one per OS family, each with an install recipe that was worked out and measured in a real lab. See [docs/profiles.md](docs/profiles.md).
 - **A provision wizard** that builds the VM with the right native Morpheus settings (i440fx or q35, IDE or SATA root, BIOS or UEFI, NIC type, tiny memory sizes) and then applies the hardware overlay before the OS first boots.
-- **A host helper** (`legacy-os-overlayd`) that listens for libvirt "defined" events and re-applies the overlay in about 30 ms after any Morpheus rebuild. It is installed and updated through the Morpheus agent, never SSH.
+- **A host helper** (`legacy-os-overlayd`) that adds the overlay to Morpheus's new VM definition before it is applied, and re-applies it in about 30 ms if that was not possible. It is installed and updated through the Morpheus agent, never SSH.
 - **Lab VM tools**: re-apply or remove an overlay, swap floppy disks live, and type text (product keys, commands) into the VM's keyboard.
 - **Media import**: register ISO, floppy and disk images you own as Morpheus virtual images, from a NAS datastore or a URL. The plugin never ships or downloads an operating system for you.
 - **VirtIO results** per OS, with the driver release that worked, shown in the catalog. See [docs/virtio.md](docs/virtio.md).

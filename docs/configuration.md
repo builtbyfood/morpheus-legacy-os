@@ -93,6 +93,7 @@ OpenVMS x86 needs 4 GB or more. If you raise the plan's memory range, edit the p
 | `/etc/systemd/system/legacy-os-overlayd.service` | Its systemd unit |
 | `/etc/legacy-os-lab/overlays/<domain-uuid>.json` | One overlay per VM. Written on every host of the VM's cluster so the overlay follows the VM. |
 | `/run/legacy-os-lab/<domain-uuid>.json` | Last apply status per VM (what changed, when, how long the define took) |
+| `/etc/legacy-os-lab/no-inject` | Not there by default. While it exists, the helper leaves `<vm>.tmp.xml` alone and only re-applies overlays after a define. |
 | `/mnt/*/legacy-os-lab/overlays/` | Also searched for overlays, so a shared datastore folder can hold them |
 
 The overlay format is documented in [host-helper.md](host-helper.md#overlay-file-format).
